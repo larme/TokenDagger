@@ -138,9 +138,6 @@ namespace tiktoken {
                 if (pos != std::string::npos && (min_pos == std::string::npos || pos < min_pos)) {
                     min_pos = pos;
                     found_token = token_str;
-                } else if (pos == std::string::npos) {
-                    // the special token DNE!
-                    next_special_cache.erase(token_str); // NOTE: this MUST NOT be used in an encoder meant to be streamed.
                 }
             } else {  // v is a cached valid index
                 size_t pos = static_cast<size_t>(v);
@@ -166,19 +163,15 @@ namespace tiktoken {
         return result;
     }
 
-    std::pair<std::vector<int>, int> CoreBPE::encode(const std::string& text, const emhash8::HashSet<std::string>& allowed_special) {
+    std::pair<std::vector<int>, int> CoreBPE::encode(const std::string& text, const std::vector<std::string>& allowed_special) {
         std::vector<int> result;
         result.reserve(text.length());
 
-        // Validate that all allowed_special tokens exist in special_encoder
-        // also initialize the next_special_cache with -1.
-        emhash8::HashMap<std::string, int> next_special_cache;
-        next_special_cache.reserve(allowed_special.size());
+        // Validate that all allowed_special tokens exist in special_encoder.
         for (const auto& special_token : allowed_special) {
             if (special_encoder.find(special_token) == special_encoder.end()) {
                 throw TiktokenError("Special token '" + special_token + "' not found in special encoder");
             }
-            next_special_cache.emplace_unique(special_token, -1);
         }
 
         int start = 0;
@@ -190,13 +183,21 @@ namespace tiktoken {
             int next_special_token_pos = -1;
             int start_offset = start;
             while (true) {
-                auto [pos, token] = find_next_special_token(text, start_offset, next_special_cache);
-                if (pos == std::string::npos) { // not found, no more special tokens.
+                size_t min_pos = std::string::npos;
+                std::string found_token;
+        for (const auto& token_str : allowed_special) {
+            size_t pos = text.find(token_str, start_offset);
+            if (pos != std::string::npos && (min_pos == std::string::npos || pos < min_pos)) {
+                min_pos = pos;
+                        found_token = token_str;
+                    }
+                }
+                if (min_pos == std::string::npos) { // not found, no more special tokens.
                     break;
                 }
                 // found an allowed special token.
-                next_special_token = token;
-                next_special_token_pos = pos;
+                next_special_token = found_token;
+                next_special_token_pos = static_cast<int>(min_pos);
                 break;
             }
             int end = next_special_token_pos == -1 ? text.length() : next_special_token_pos;
@@ -266,11 +267,11 @@ namespace tiktoken {
 
     // probably shouldn't use this function. Better for the caller to _know_ which special tokens are allowed and make that explicit.
     std::vector<int> CoreBPE::encode_with_special_tokens(const std::string& text) {
-        emhash8::HashSet<std::string> allowed_special;
+        std::vector<std::string> allowed_special;
         auto special_tokens_vec = special_tokens();
         allowed_special.reserve(special_tokens_vec.size());
         for (const auto& token : special_tokens_vec) {
-            allowed_special.emplace(token);
+            allowed_special.push_back(token);
         }
         return encode(text, allowed_special).first;
     }

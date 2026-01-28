@@ -27,14 +27,9 @@ PYBIND11_MODULE(_tokendagger_core, m) {
             return self.encode_ordinary(text);
         }, "Encode text using ordinary BPE tokens only",
            pybind11::arg("text"))
-        .def("encode", [](tiktoken::CoreBPE& self, const std::string& text, const std::set<std::string>& allowed_special) {
-            // Convert std::set to emhash8::HashSet
+        .def("encode", [](tiktoken::CoreBPE& self, const std::string& text, const std::vector<std::string>& allowed_special) {
             pybind11::gil_scoped_release release;
-            emhash8::HashSet<std::string> allowed_set;
-            for (const auto& token : allowed_special) {
-                allowed_set.insert(token);
-            }
-            return self.encode(text, allowed_set);
+            return self.encode(text, allowed_special);
         }, "Encode text with allowed special tokens",
            pybind11::arg("text"), pybind11::arg("allowed_special"))
         .def("decode_bytes", [](tiktoken::CoreBPE& self, const std::vector<int>& tokens) {

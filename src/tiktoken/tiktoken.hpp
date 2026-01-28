@@ -74,7 +74,7 @@ namespace tiktoken {
         
         // BPE-specific methods
         std::vector<int> encode_ordinary(const std::string& text) const;
-        std::pair<std::vector<int>, int> encode(const std::string& text, const emhash8::HashSet<std::string>& allowed_special);
+        std::pair<std::vector<int>, int> encode(const std::string& text, const std::vector<std::string>& allowed_special);
         std::vector<unsigned char> decode_bytes(const std::vector<int>& tokens) const;
         std::vector<std::string> special_tokens() const;
         std::vector<int> encode_with_special_tokens(const std::string& text);

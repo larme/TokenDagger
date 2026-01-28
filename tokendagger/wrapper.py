@@ -188,9 +188,9 @@ class Tokenizer:
                     )
         
         try:
-            # Convert allowed_special to the format expected by C++
+            # Convert allowed_special to the format expected by C++ (list of strings)
             allowed_set = set(allowed_special) if allowed_special != "all" else set(self._special_tokens.keys())
-            tokens, _ = self._core_bpe.encode(text, allowed_set)
+            tokens, _ = self._core_bpe.encode(text, list(allowed_set))
             return tokens
         except Exception as e:
             raise TokenDaggerError(f"Encoding failed: {e}")
