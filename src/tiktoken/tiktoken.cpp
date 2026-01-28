@@ -177,6 +177,7 @@ namespace tiktoken {
         int start = 0;
         int last_piece_token_len = 0; // number of tokens in the last piece (i.e. last regex match).
         std::string next_special_token;
+        std::vector<long long> next_special_pos(allowed_special.size(), -2);
         while (true) {
             // find the next allowed special token.
             next_special_token = "";
@@ -184,19 +185,27 @@ namespace tiktoken {
             int start_offset = start;
             while (true) {
                 size_t min_pos = std::string::npos;
-                std::string found_token;
-        for (const auto& token_str : allowed_special) {
-            size_t pos = text.find(token_str, start_offset);
-            if (pos != std::string::npos && (min_pos == std::string::npos || pos < min_pos)) {
-                min_pos = pos;
-                        found_token = token_str;
+                int min_idx = -1;
+                for (size_t i = 0; i < allowed_special.size(); ++i) {
+                    long long cached_pos = next_special_pos[i];
+                    if (cached_pos < start_offset) {
+                        size_t pos = text.find(allowed_special[i], start_offset);
+                        next_special_pos[i] = (pos == std::string::npos) ? -1 : static_cast<long long>(pos);
+                        cached_pos = next_special_pos[i];
+                    }
+                    if (cached_pos >= 0) {
+                        size_t pos = static_cast<size_t>(cached_pos);
+                        if (min_pos == std::string::npos || pos < min_pos) {
+                            min_pos = pos;
+                            min_idx = static_cast<int>(i);
+                        }
                     }
                 }
-                if (min_pos == std::string::npos) { // not found, no more special tokens.
+                if (min_idx == -1) { // not found, no more special tokens.
                     break;
                 }
                 // found an allowed special token.
-                next_special_token = found_token;
+                next_special_token = allowed_special[min_idx];
                 next_special_token_pos = static_cast<int>(min_pos);
                 break;
             }
